@@ -124,7 +124,7 @@
 
   <div class="footer">
     <div id="tip">Tip: Happy New Year!</div>
-    <div id="status">Connecting...</div> 
+    <div id="status">Connecting...</div>
     <div id="percent">0%</div>
     <div class="bar"><div id="fill"></div></div>
     <div id="file"></div>
@@ -481,6 +481,134 @@
   measure();
   for (var i = 0; i < FLAKES; i++) flakes.push(newFlake(true));
   setInterval(frame, 33);
+})();
+</script>
+<script>
+/* Three-stage loading bar */
+(function () {
+  /* --- Settings --- */
+  var SHOW_LOG = false;       // true = show every message the game sends (for adjusting)
+
+  var NAMES = ['Mods', 'Lua', 'Final'], WEIGHT = [50, 30, 20];
+  var pct = [0, 0, 0], stage = 0, filesTotal = 0, seen = {}, files = 0, counted = false, log = [];
+
+  function el(id) { return document.getElementById(id); }
+
+  /* Swap the single bar for three */
+  var style = document.createElement('style');
+  style.textContent =
+    '.stages { clear: both; padding-top: 10px; overflow: hidden; }' +
+    '.stage { float: left; width: 32%; margin-right: 2%; } .stage:last-child { margin-right: 0; }' +
+    '.stage .bar { margin: 0; top: 0; height: 14px; }' +
+    '.stage .fill { width: 0; height: 100%; border-radius: 8px; background: #ff8a1f; -webkit-transition: width .3s; transition: width .3s; }' +
+    '.stage p { font-size: 12px; color: #aab7c4; margin-top: 7px; } .stage p b { float: right; color: #fff; }' +
+    '#log { position: absolute; top: 2px; left: 35%; width: 30%; font: 11px monospace; color: #9f9; background: rgba(0,0,0,.85); padding: 6px; z-index: 20; }';
+  document.head.appendChild(style);
+
+  var box = document.createElement('div');
+  box.className = 'stages';
+  for (var i = 0; i < 3; i++) {
+    box.innerHTML += '<div class="stage"><div class="bar"><div class="fill" id="fill' + i + '"></div></div>' +
+                     '<p>' + NAMES[i] + ' <b id="pc' + i + '">0%</b></p></div>';
+  }
+  var old = document.querySelector('.footer .bar');
+  old.parentNode.replaceChild(box, old);
+
+  function draw() {
+    var all = 0;
+    for (var i = 0; i < 3; i++) {
+      el('fill' + i).style.width = pct[i] + '%';
+      el('pc' + i).textContent = Math.floor(pct[i]) + '%';
+      all += pct[i] * WEIGHT[i] / 100;
+    }
+    el('percent').textContent = Math.floor(all) + '%';
+  }
+
+  /* Stages only move forward, and a bar never goes backwards */
+  function goTo(n) {
+    for (var i = 0; i < n; i++) pct[i] = 100;
+    if (n > stage) stage = n;
+  }
+  function raise(n, value) { if (n === stage) pct[n] = Math.max(pct[n], Math.min(100, value)); }
+
+  function note(text) {
+    if (!SHOW_LOG) return;
+    if (!el('log')) { var d = document.createElement('div'); d.id = 'log'; document.body.appendChild(d); }
+    log.push(text);
+    if (log.length > 14) log.shift();
+    el('log').innerHTML = '';
+    log.forEach(function (line) {
+      var row = document.createElement('div');
+      row.textContent = line;
+      el('log').appendChild(row);
+    });
+  }
+
+  function filesTotalIs(n) { filesTotal = n; }
+
+  /* Messages such as "1/42 (0 B total) - ..." carry the real count. Returns true if one was found. */
+  function readCount(text) {
+    var m = /^\s*(\d+)\s*\/\s*(\d+)/.exec(text);
+    if (!m || !+m[2]) return false;
+    if (stage === 0) counted = true;
+    raise(stage, m[1] / m[2] * 100);
+    return true;
+  }
+
+  function downloading(name) {
+    note('file: ' + name);
+    el('file').textContent = name;
+    readCount(name);
+    // Without a count in the messages, fall back to counting server files
+    if (!counted && filesTotal && !seen[name]) {
+      seen[name] = true;
+      files++;
+      raise(0, Math.min(99, (files - 1) / filesTotal * 100));
+    }
+    draw();
+  }
+
+  function status(text) {
+    note('status: ' + text);
+    el('status').textContent = text;
+    // A counted message is only a count: an addon name containing "Lua" must not end the Mods stage
+    if (readCount(text)) { draw(); return; }
+
+    if (/lua started|starting lua/i.test(text)) { goTo(2); raise(2, /lua started/i.test(text) ? 50 : 20); }
+    else if (/ready to play/i.test(text)) { goTo(3); stage = 2; }
+    else if (/workshop complete/i.test(text)) goTo(1);
+    else if (/client info|string tables|lua/i.test(text)) goTo(1);
+
+    draw();
+  }
+
+  /* The game gives no count for Lua or the final step, so those bars advance with time */
+  setInterval(function () {
+    if (stage > 0 && pct[stage] < 90) { pct[stage] += (90 - pct[stage]) * 0.02; draw(); }
+  }, 500);
+
+  var nothing = function () {};
+  var demo = location.protocol === 'file:' || location.search.indexOf('demo') > -1;
+  window.SetFilesTotal = demo ? nothing : filesTotalIs;
+  window.SetFilesNeeded = nothing;          // the game does not count this down
+  window.DownloadingFile = demo ? nothing : downloading;
+  window.SetStatusChanged = demo ? nothing : status;
+  draw();
+
+  /* Preview: plays through all three stages */
+  if (demo) {
+    var t = 0;
+    setInterval(function () {
+      t++;
+      if (t === 1) status('Mounting Workshop Addons');
+      if (t > 1 && t <= 31) status((t - 1) + '/30 (0 B total) - Loading example addon');
+      if (t === 34) status('Workshop Complete');
+      if (t === 36) status('Sending client info...');
+      if (t === 70) status('Starting Lua...');
+      if (t === 90) status('Lua Started!');
+      if (t === 110) status('Ready to Play!');
+    }, 200);
+  }
 })();
 </script>
 </body>
