@@ -68,6 +68,16 @@
   @keyframes stripes { from { background-position: 0 0; } to { background-position: 24px 0; } }
   #file { font-size: 12px; color: #8694a2; margin-top: 16px; height: 16px; overflow: hidden; white-space: nowrap; }
   #snow { position: absolute; top: 0; left: 0; pointer-events: none; }
+  #welcome { position: absolute; top: 7%; right: 6%; height: 72px; white-space: nowrap; }
+  .hello { display: inline-block; vertical-align: middle; margin-right: 18px; font-size: 20px; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+  #player { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: #ff9a2e; }
+  .avatar { display: inline-block; vertical-align: middle; position: relative; width: 72px; height: 72px; }
+  #avatar { width: 72px; height: 72px; border-radius: 50%; border: 3px solid #fff; background: #3a4655; }
+  .hat { position: absolute; top: -21px; right: -17px; -webkit-transform: rotate(22deg); transform: rotate(22deg); }
+  #mockbox { display: none; position: absolute; right: 9px; bottom: 9px; width: 400px; height: 75px; background: #6b6e73; font-size: 12px; padding: 14px 10px; z-index: 10; }
+  .header { right: 370px; }
+  h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 1100px) { h1 { font-size: 36px; } .hello { font-size: 16px; } #player { max-width: 140px; } }
 </style>
 </head>
 <body>
@@ -81,6 +91,20 @@
     <div class="accent"></div>
     <div><span class="badge">Gamemode <b id="gamemode">-</b></span><span class="badge">Map <b id="map">-</b></span><span class="badge">Slots <b id="slots">-</b></span><span class="badge" id="wallet" style="display:none">Bank <b id="money"></b></span></div>
   </div>
+
+  <div id="welcome">
+    <div class="hello">Welcome, <b id="player">player</b>!</div>
+    <div class="avatar">
+      <img id="avatar" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3Ccircle cx='36' cy='28' r='13' fill='%23aab7c4'/%3E%3Cpath d='M12 72c2-34 46-34 48 0z' fill='%23aab7c4'/%3E%3C/svg%3E">
+      <svg class="hat" width="50" height="42" viewBox="0 0 60 50">
+        <path d="M8 36C14 12 32 2 44 8C52 12 54 20 55 30C48 21 43 22 41 36Z" fill="#d62828"/>
+        <rect x="4" y="32" width="42" height="11" rx="5.5" fill="#fff"/>
+        <circle cx="54" cy="31" r="6" fill="#fff"/>
+      </svg>
+    </div>
+  </div>
+
+  <div id="mockbox">Stand-in for the game's loading box (preview only)</div>
 
   <div class="panel rules">
     <h2>RULES</h2>
@@ -99,8 +123,8 @@
   </div>
 
   <div class="footer">
-    <div id="tip">Tip: Happy New Year!.</div>
-    <div id="status">Connecting...</div>
+    <div id="tip">Tip: Happy New Year!</div>
+    <div id="status">Connecting...</div> 
     <div id="percent">0%</div>
     <div class="bar"><div id="fill"></div></div>
     <div id="file"></div>
@@ -135,6 +159,10 @@
   for (var i = 1; i <= 6; i++) findShot(i, ['jpg', 'png']);
   setInterval(nextSlide, 7000);
 
+  /* Where name and avatar come from. On GitHub, paste your Worker address here,
+     for example 'https://gmod-profile.yourname.workers.dev'. On a PHP host, leave it. */
+  var PROFILE_URL = 'https://gmod-profile.adknvk1.workers.dev';
+
   var total = 0;
 
   function set(id, text) { document.getElementById(id).textContent = text; }
@@ -152,6 +180,7 @@
     set('slots', maxplayers);
     set('gamemode', gamemode);
     showMoney(steamid);
+    showPlayer(steamid);
   }
   /* Balance from balance.php (same web folder). Stays hidden if there is none. */
   function showMoney(steamid) {
@@ -166,12 +195,30 @@
     x.open('GET', 'balance.php?id=' + steamid, true);
     x.send();
   }
+  /* Steam name and avatar from profile.php (needs a PHP web host) */
+  function showPlayer(steamid) {
+    if (!/^\d{17}$/.test(steamid)) return;
+    var x = new XMLHttpRequest();
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || x.status !== 200) return;
+      var p;
+      try { p = JSON.parse(x.responseText); } catch (e) { return; }
+      if (p && p.name) set('player', p.name);
+      if (p && /^https:\/\//.test(p.avatar)) document.getElementById('avatar').src = p.avatar;
+    };
+    x.open('GET', PROFILE_URL + '?id=' + steamid, true);
+    x.send();
+  }
   function SetFilesTotal(n) { total = n; }
   function SetFilesNeeded(needed) {
     if (total > 0) progress((total - needed) / total * 100);
   }
   function DownloadingFile(name) { set('file', name); }
-  function SetStatusChanged(status) { set('status', status); }
+  function SetStatusChanged(status) {
+    set('status', status);
+    // With nothing to download the bar would stay at 0, so fill it at the last step
+    if (/sending client info|client info sent|string tables|starting lua/i.test(status)) progress(100);
+  }
 
   /* --- Rotating tips --- */
   var tips = [
@@ -187,6 +234,7 @@
 
   /* --- Preview only: runs when opened from your disk or with ?demo --- */
   if (location.protocol === 'file:' || location.search.indexOf('demo') > -1) {
+    document.getElementById('mockbox').style.display = 'block';
     var testId = (location.search.match(/steamid=(\d{17})/) || [])[1] || '';
     GameDetails('Your Server Name', '', 'gm_construct', 32, testId, 'sandbox');
     SetFilesTotal(100);
@@ -209,12 +257,17 @@
   /* --- Snow settings --- */
   var FLAKES = 220;      // fewer = lighter on slow PCs
   var MAX_PILE = 14;     // deepest snow on a panel, in pixels
-  var GUST_EVERY = 9;    // seconds between wind gusts (0 = off)
+  var GUST_EVERY = 0;    // seconds between wind gusts (0 = off)
+  var BALL_EVERY = 6;    // seconds between snowballs (0 = off)
+  var BALL_MAX = 30;     // largest snowball radius
+  // The game's own loading box: fixed size, bottom-right corner, in pixels
+  var BOX = { width: 400, height: 75, right: 9, bottom: 9 };
   var REACH = 60;        // size of the mouse "brush"
   var STEP = 4;          // width of one snow column
 
   var canvas = document.getElementById('snow'), c = canvas.getContext('2d');
   var W, H, flakes = [], loose = [], ledges = [], mouse = null, gust = null, tick = 0;
+  var feed = [], ball = null, box = null;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function newFlake(anywhere) {
@@ -229,18 +282,20 @@
       ledges = [];
     }
     var els = document.querySelectorAll('.panel, .footer, .badge'), next = [];
-    function add(x, y, w, radius, max) {
+    function add(x, y, w, radius, max, roll, front) {
       var old = ledges[next.length];
       var cols = Math.floor(w / STEP) + 1;
       var same = old && old.x === x && old.y === y && old.w === w;
-      next.push({ x: x, y: y, w: w, radius: radius, max: max, pile: same ? old.pile : new Array(cols + 1).join('0').split('').map(Number) });
+      next.push({ x: x, y: y, w: w, radius: radius, max: max, roll: roll, front: front, pile: same ? old.pile : new Array(cols + 1).join('0').split('').map(Number) });
     }
     for (var i = 0; i < els.length; i++) {
       var b = els[i].getBoundingClientRect(), small = els[i].className === 'badge';
       if (!b.width) continue; // hidden
-      add(b.left, b.top, b.width, small ? b.height / 2 : 18, small ? 6 : MAX_PILE);
+      add(b.left, b.top, b.width, small ? b.height / 2 : 18, small ? 6 : MAX_PILE, !small);
     }
-    add(0, H, W, 0, MAX_PILE * 1.6);
+    box = { x: W - BOX.right - BOX.width, y: H - BOX.bottom - BOX.height };
+    add(box.x, box.y, BOX.width, 0, MAX_PILE, true, true);
+    add(0, H, W, 0, MAX_PILE * 1.6, false, true);
     ledges = next;
   }
 
@@ -254,7 +309,7 @@
   function settle(f, oldY) {
     for (var k = 0; k < ledges.length; k++) {
       var l = ledges[k];
-      if (f.x < l.x || f.x > l.x + l.w) continue;
+      if (f.x < l.x || f.x > l.x + l.w || (f.front && !l.front)) continue;
       var i = Math.min(l.pile.length - 1, Math.round((f.x - l.x) / STEP));
       var top = edge(l, i) - l.pile[i];
       if (oldY <= top && f.y >= top && l.pile[i] < l.max) {
@@ -284,7 +339,7 @@
         var x = l.x + i * STEP, y = edge(l, i) - l.pile[i];
         if (Math.abs(x - p.x) > REACH / 2 || Math.abs(y - p.y) > REACH / 2) continue;
         l.pile[i] *= 0.1;
-        if (loose.length < 250) {
+        if (loose.length < 90 && Math.random() < 0.35) {
           loose.push({ x: x, y: y - 2, r: rand(1.2, 2.8), vy: rand(1, 2), phase: 0, swept: true,
                        kx: p.dx * 0.15 + rand(-1.5, 1.5), ky: rand(-3.5, -1) });
         }
@@ -306,6 +361,68 @@
     return (!f.swept && settle(f, oldY)) || f.y > H + 5;
   }
 
+  /* Pick the surface with the deepest snow and start a ball at one end */
+  function startBall() {
+    var best = null, deepest = 2;
+    ledges.forEach(function (l) {
+      if (!l.roll) return;
+      var sum = l.pile.reduce(function (a, b) { return a + b; }, 0) / l.pile.length;
+      if (sum > deepest) { deepest = sum; best = l; }
+    });
+    if (!best) return;
+    var dir = Math.random() < 0.5 ? 1 : -1;
+    ball = { l: best, x: dir > 0 ? best.x + 3 : best.x + best.w - 3, y: best.y - 6, r: 6,
+             vx: 2.5 * dir, vy: 0, angle: 0, falling: false };
+  }
+
+  function rollBall() {
+    var b = ball, l = b.l;
+    b.x += b.vx;
+    b.angle += b.vx / b.r;
+    if (!b.falling && (b.x < l.x || b.x > l.x + l.w)) b.falling = true;
+    if (b.falling) {
+      b.vy += 0.6;
+      b.y += b.vy;
+    } else {
+      var from = Math.max(0, Math.floor((b.x - b.r - l.x) / STEP));
+      var to = Math.min(l.pile.length - 1, Math.ceil((b.x + b.r * 0.6 - l.x) / STEP));
+      if (b.vx < 0) {
+        from = Math.max(0, Math.floor((b.x - b.r * 0.6 - l.x) / STEP));
+        to = Math.min(l.pile.length - 1, Math.ceil((b.x + b.r - l.x) / STEP));
+      }
+      var taken = 0;
+      for (var i = from; i <= to; i++) { taken += l.pile[i]; l.pile[i] = 0; }
+      b.r = Math.min(BALL_MAX, Math.sqrt(b.r * b.r + taken * 0.45));
+      var mid = Math.max(0, Math.min(l.pile.length - 1, Math.round((b.x - l.x) / STEP)));
+      b.y = edge(l, mid) - b.r;
+      b.vx *= 1.006;
+    }
+    if (b.y + b.r >= H) {
+      for (var n = 0; n < 14; n++) {
+        loose.push({ x: b.x + rand(-b.r, b.r), y: H - rand(8, b.r + 8), r: rand(1.5, 3.5), vy: rand(1, 2), phase: 0,
+                     swept: true, kx: rand(-2.5, 2.5), ky: rand(-5, -2) });
+      }
+      ball = null;
+    }
+  }
+
+  function drawBall(b) {
+    c.beginPath();
+    c.arc(b.x, b.y, b.r, 0, 6.3);
+    c.fillStyle = '#f2f7fc';
+    c.fill();
+    c.strokeStyle = 'rgba(110,140,175,.8)';
+    c.lineWidth = 1.5;
+    c.stroke();
+    c.fillStyle = 'rgba(140,170,205,.6)';
+    for (var k = 0; k < 3; k++) {   // dents that turn, so it looks like it rolls
+      var a = b.angle + k * 2.1, d = b.r * (0.4 + k * 0.12);
+      c.beginPath();
+      c.arc(b.x + Math.cos(a) * d, b.y + Math.sin(a) * d, b.r * 0.14, 0, 6.3);
+      c.fill();
+    }
+  }
+
   function frame() {
     tick++;
     if (tick % 30 === 0) measure();
@@ -313,6 +430,16 @@
     if (GUST_EVERY && tick % (GUST_EVERY * 30) === 0) {
       var l = ledges[Math.floor(Math.random() * ledges.length)];
       gust = { x: l.x - REACH, y: l.y - 6, dx: 16, dy: 0, end: l.x + l.w + REACH };
+    }
+    if (BALL_EVERY && !ball && tick % (BALL_EVERY * 30) === 0) startBall();
+    if (ball) rollBall();
+    // Extra flakes for the game's box, which sits below the bottom panel
+    if (tick % 6 === 0) {
+      var f = newFlake(false);
+      f.x = box.x + rand(0, BOX.width);
+      f.y = box.y - rand(120, 260);
+      f.front = true;
+      feed.push(f);
     }
     if (gust) {
       gust.x += gust.dx;
@@ -329,6 +456,7 @@
     c.beginPath();
     for (var i = 0; i < flakes.length; i++) if (move(flakes[i])) flakes[i] = newFlake(false);
     for (var j = loose.length - 1; j >= 0; j--) if (move(loose[j])) loose.splice(j, 1);
+    for (var q = feed.length - 1; q >= 0; q--) if (move(feed[q])) feed.splice(q, 1);
     c.fill();
 
     c.fillStyle = '#f2f7fc';
@@ -340,6 +468,7 @@
       for (i = n - 1; i >= 0; i--) c.lineTo(l.x + i * STEP, edge(l, i));
       c.fill();
     });
+    if (ball) drawBall(ball);
   }
 
   /* Works in a normal browser. Garry's Mod does not pass the mouse to loading screens. */
