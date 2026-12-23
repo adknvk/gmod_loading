@@ -297,6 +297,7 @@
     add(box.x, box.y, BOX.width, 0, MAX_PILE, true, true);
     add(0, H, W, 0, MAX_PILE * 1.6, false, true);
     ledges = next;
+    hangBaubles();
   }
 
   /* Height of a box's edge at column i, following the rounded corners */
@@ -423,6 +424,264 @@
     }
   }
 
+  /* --- Cartoon Christmas decorations --- */
+  var BAUBLES = true;     // false = no baubles
+  var GARLANDS = true;    // false = no light strings
+  var INK = '#1b1426';    // outline colour
+  var COLORS = [['#ef4651', '#b92436'], ['#ffc933', '#dd9410'], ['#3fbf62', '#23863f'],
+                ['#4593ee', '#2862b8'], ['#f574b6', '#c4448a']];   // main, shadow
+  var baubles = [], strings = [], baubleKey = '', sprites = {}, bulbs = {};
+
+  function canvasFor(w, h) {
+    var img = document.createElement('canvas');
+    img.width = Math.ceil(w);
+    img.height = Math.ceil(h);
+    return img;
+  }
+  function oval(g, x, y, rx, ry) {
+    g.save();
+    g.translate(x, y);
+    g.scale(1, ry / rx);
+    g.beginPath();
+    g.arc(0, 0, rx, 0, 6.3);
+    g.restore();
+  }
+
+  /* Flat colours, thick outline, one simple pattern. Painted once, then reused. */
+  function paintBauble(color, pattern, r) {
+    var id = color + '-' + pattern + '-' + r;
+    if (sprites[id]) return sprites[id];
+
+    var line = Math.max(2, r * 0.15), capW = r * 0.8, capH = Math.max(5, r * 0.42), loop = Math.max(3, r * 0.22);
+    var img = canvasFor(2 * r + 8, 2 * loop + capH + 2 * r + 8), g = img.getContext('2d');
+    var x = img.width / 2, y = 2 * loop + capH + r - 1, i;
+    g.lineJoin = g.lineCap = 'round';
+
+    // loop and cap
+    g.strokeStyle = INK;
+    g.lineWidth = line * 0.8;
+    g.beginPath();
+    g.arc(x, loop + 2, loop, 0, 6.3);
+    g.stroke();
+    g.fillStyle = '#ffd257';
+    g.beginPath();
+    g.rect(x - capW / 2, 2 * loop, capW, capH + 3);
+    g.fill();
+    g.stroke();
+
+    g.beginPath();
+    g.arc(x, y, r, 0, 6.3);
+    g.fillStyle = COLORS[color][1];
+    g.fill();
+
+    g.save();
+    g.clip();
+    g.fillStyle = COLORS[color][0];       // lighter side, leaving a shadow at bottom right
+    g.beginPath();
+    g.arc(x - r * 0.18, y - r * 0.18, r, 0, 6.3);
+    g.fill();
+    g.strokeStyle = g.fillStyle = '#fff6da';
+    if (pattern === 0) {                  // wavy stripe
+      g.lineWidth = r * 0.24;
+      g.beginPath();
+      for (i = 0; i <= 8; i++) g[i ? 'lineTo' : 'moveTo'](x - r + i * r / 4, y + r * 0.1 + (i % 2 ? r * 0.22 : -r * 0.08));
+      g.stroke();
+    } else if (pattern === 1) {           // polka dots
+      [[-0.45, 0.25], [0.2, 0.05], [0.6, -0.35], [-0.05, 0.62], [0.55, 0.45]].forEach(function (d) {
+        g.beginPath();
+        g.arc(x + r * d[0], y + r * d[1], r * 0.15, 0, 6.3);
+        g.fill();
+      });
+    } else if (pattern === 2) {           // star
+      g.beginPath();
+      for (i = 0; i < 10; i++) {
+        var a = -Math.PI / 2 + i * Math.PI / 5, d = r * (i % 2 ? 0.24 : 0.55);
+        g[i ? 'lineTo' : 'moveTo'](x + r * 0.08 + Math.cos(a) * d, y + r * 0.14 + Math.sin(a) * d);
+      }
+      g.fill();
+    } else {                              // two straight stripes
+      g.fillRect(x - r, y - r * 0.05, 2 * r, r * 0.2);
+      g.fillRect(x - r, y + r * 0.35, 2 * r, r * 0.2);
+    }
+    g.restore();
+
+    g.strokeStyle = INK;
+    g.lineWidth = line;
+    g.beginPath();
+    g.arc(x, y, r, 0, 6.3);
+    g.stroke();
+
+    // big simple shine
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = r * 0.17;
+    g.beginPath();
+    g.arc(x, y, r * 0.66, 3.4, 4.25);
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(x - r * 0.66 * 0.99, y + r * 0.04, r * 0.085, 0, 6.3);
+    g.fill();
+
+    return (sprites[id] = { img: img, centre: y });
+  }
+
+  /* One light bulb, switched on or off */
+  function paintBulb(color, s, lit) {
+    var id = color + '-' + s + '-' + lit;
+    if (bulbs[id]) return bulbs[id];
+    var img = canvasFor(s * 5, s * 6), g = img.getContext('2d'), x = img.width / 2, top = s * 1.2;
+    if (lit) {
+      var glow = g.createRadialGradient(x, top + s * 1.8, s * 0.4, x, top + s * 1.8, s * 2.4);
+      glow.addColorStop(0, 'rgba(255,240,180,.6)');
+      glow.addColorStop(1, 'rgba(255,240,180,0)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, img.width, img.height);
+    }
+    g.strokeStyle = INK;
+    g.lineWidth = Math.max(1.5, s * 0.28);
+    oval(g, x, top + s * 1.8, s, s * 1.4);
+    g.fillStyle = COLORS[color][lit ? 0 : 1];
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#5d6b63';
+    g.beginPath();
+    g.rect(x - s * 0.55, top - s * 0.3, s * 1.1, s * 0.85);
+    g.fill();
+    g.stroke();
+    g.fillStyle = lit ? '#ffffff' : 'rgba(255,255,255,.45)';
+    oval(g, x - s * 0.4, top + s * 1.4, s * 0.24, s * 0.48);
+    g.fill();
+    return (bulbs[id] = { img: img, top: top });
+  }
+
+  /* A wire hanging in loops between the given points, with bulbs on it */
+  function addString(points, dip, size) {
+    var lights = [];
+    for (var i = 0; i + 1 < points.length; i++) {
+      var p = points[i], q = points[i + 1];
+      var n = Math.max(1, Math.floor((q.x - p.x) / (size * 7)));
+      for (var k = 1; k <= n; k++) {
+        var t = k / (n + 1), u = 1 - t;
+        lights.push({ x: u * p.x + t * q.x, y: u * u * p.y + 2 * u * t * ((p.y + q.y) / 2 + 2 * dip) + t * t * q.y });
+      }
+    }
+    strings.push({ points: points, dip: dip, size: size, lights: lights });
+  }
+
+  /* Hang everything again whenever a panel moves or changes size */
+  function hangBaubles() {
+    var els = document.querySelectorAll('.panel, .footer');
+    var foot = document.querySelector('.footer').getBoundingClientRect();
+    var rects = [], key = W + 'x' + H, n = 0, i, j;
+    for (i = 0; i < els.length; i++) {
+      var e = els[i].getBoundingClientRect();
+      rects.push(e);
+      key += ',' + [e.left, e.top, e.width, e.height].join(' ');
+    }
+    if (key === baubleKey) return;
+    baubleKey = key;
+    baubles = [];
+    strings = [];
+
+    var bulb = Math.max(3.5, Math.min(7, H / 190));
+    if (GARLANDS) {                       // one string across the top of the screen
+      var top = [], swags = Math.max(4, Math.round(W / 190));
+      for (i = 0; i <= swags; i++) top.push({ x: i * W / swags, y: 2 });
+      addString(top, H * 0.011, bulb);
+    }
+
+    rects.forEach(function (p, k) {
+      var isFooter = els[k].className === 'footer';
+      var room = isFooter ? H - p.bottom : foot.top - p.bottom - MAX_PILE - 4;   // space below this panel
+      var count = Math.max(2, Math.floor(p.width / 110));
+      var seg = (p.width - 36) / (count + 1);
+      var pins = [];
+      for (j = 0; j <= count + 1; j++) pins.push({ x: p.left + 18 + j * seg, y: p.bottom - 2 });
+      if (GARLANDS && room > 16) addString(pins, Math.max(5, Math.min(14, H * 0.012)), bulb);
+      if (!BAUBLES || room < 28) return;
+
+      var size = Math.max(8, Math.min((room - 10) * 0.26, Math.max(11, H / 55)));
+      for (j = 0; j < count; j++, n++) {
+        var r = Math.round(size * [1, 0.85, 1.1, 0.9, 1][n % 5]);
+        var sprite = paintBauble(n % COLORS.length, (n * 3) % 4, r);
+        var longest = Math.min(room - sprite.centre - r - 3, H * 0.07);
+        var string = Math.max(3, longest * [1, 0.45, 0.75, 0.3, 0.9][(n * 2) % 5]);
+        var x = pins[j + 1].x;
+        // leave out any that the game's loading box would cover
+        if (x + r > box.x - 4 && p.bottom + string + sprite.centre + r > box.y) continue;
+        baubles.push({ x: x, y: p.bottom - 2, left: p.left, top: p.top, r: r, sprite: sprite, string: string,
+                       a: 0, va: 0, bounce: 0, vb: 0, phase: rand(0, 6.3) });
+      }
+    });
+  }
+
+  /* A gentle wobble only: the angle is kept small */
+  function swingBaubles() {
+    baubles.forEach(function (b) {
+      var len = b.string + b.sprite.centre;
+      var cx = b.x - Math.sin(b.a) * len, cy = b.y + Math.cos(b.a) * len;
+
+      if (ball && !ball.falling && Math.abs(ball.l.x - b.left) < 1 && Math.abs(ball.l.y - b.top) < 1) {
+        var near = Math.max(0, 1 - Math.abs(b.x - ball.x) / 90);
+        b.va += Math.sin(tick * 0.8 + b.phase) * 0.0012 - near * ball.vx * 0.0006;
+        b.vb += near * Math.sin(tick * 1.3) * 0.35;
+      } else if (ball && ball.falling) {
+        var ox = cx - ball.x, oy = cy - ball.y;
+        if (Math.sqrt(ox * ox + oy * oy) < ball.r + b.r) b.va -= (ox > 0 ? 0.008 : -0.008);
+      }
+      if (mouse && (mouse.dx || mouse.dy) && Math.abs(mouse.x - cx) < b.r + 8 && Math.abs(mouse.y - cy) < b.r + 8) {
+        b.va -= Math.max(-20, Math.min(20, mouse.dx)) * 0.0008;
+      }
+
+      b.va += -(0.7 / len) * Math.sin(b.a) + Math.sin(tick * 0.04 + b.phase) * 0.00015;
+      b.va *= 0.94;
+      b.a = Math.max(-0.16, Math.min(0.16, b.a + b.va));   // about 9 degrees at most
+      b.vb = (b.vb - b.bounce * 0.3) * 0.8;
+      b.bounce = Math.max(-2, Math.min(2, b.bounce + b.vb));
+    });
+  }
+
+  function drawBaubles() {
+    var blink = Math.floor(tick / 18);    // bulbs take turns about every 0.6 seconds
+    strings.forEach(function (s) {
+      c.lineCap = 'round';
+      [[INK, 4.5], ['#3f8f55', 2]].forEach(function (pen) {
+        c.strokeStyle = pen[0];
+        c.lineWidth = pen[1];
+        c.beginPath();
+        c.moveTo(s.points[0].x, s.points[0].y);
+        for (var i = 1; i < s.points.length; i++) {
+          var p = s.points[i - 1], q = s.points[i];
+          c.quadraticCurveTo((p.x + q.x) / 2, (p.y + q.y) / 2 + 2 * s.dip, q.x, q.y);
+        }
+        c.stroke();
+      });
+      s.lights.forEach(function (l, i) {
+        var bulb = paintBulb(i % COLORS.length, s.size, (i + blink) % 2 === 0);
+        c.drawImage(bulb.img, l.x - bulb.img.width / 2, l.y - bulb.top);
+      });
+    });
+
+    baubles.forEach(function (b) {
+      var drop = b.string + b.bounce;
+      c.save();
+      c.translate(b.x, b.y);
+      c.rotate(b.a);
+      c.strokeStyle = '#e9c563';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(0, drop + 3);
+      c.stroke();
+      c.drawImage(b.sprite.img, -b.sprite.img.width / 2, drop);
+      c.restore();
+      c.fillStyle = '#ffd257';            // the pin it hangs from
+      c.beginPath();
+      c.arc(b.x, b.y, 3, 0, 6.3);
+      c.fill();
+    });
+  }
+
   function frame() {
     tick++;
     if (tick % 30 === 0) measure();
@@ -433,6 +692,7 @@
     }
     if (BALL_EVERY && !ball && tick % (BALL_EVERY * 30) === 0) startBall();
     if (ball) rollBall();
+    swingBaubles();
     // Extra flakes for the game's box, which sits below the bottom panel
     if (tick % 6 === 0) {
       var f = newFlake(false);
@@ -468,6 +728,7 @@
       for (i = n - 1; i >= 0; i--) c.lineTo(l.x + i * STEP, edge(l, i));
       c.fill();
     });
+    drawBaubles();
     if (ball) drawBall(ball);
   }
 
@@ -612,21 +873,37 @@
 })();
 </script>
 <script>
-/* Music: put music1.ogg or music1.mp3 (then music2, music3 ...) next to this file */
+/* Music: put music1.mp3 or music1.ogg (then music2, music3 ...) next to this file */
 (function () {
-  var VOLUME = 0.4;   // 0 = silent, 1 = full
-  var player = new Audio(), track = 1, types = ['ogg', 'mp3'], t = 0;
+  var VOLUME = 0.4;          // 0 = silent, 1 = full
+  var SHOW_STATUS = true;    // small "music" line in the bottom panel
+  var player = new Audio(), track = 1, types = ['mp3', 'ogg'], t = 0;
   player.volume = VOLUME;
+
+  var label = document.createElement('div');
+  label.id = 'music';
+  label.style.cssText = 'position:absolute; right:26px; top:20px; font-size:13px; color:#aab7c4';
+  if (SHOW_STATUS) document.querySelector('.footer').appendChild(label);
+  function say(text) { label.textContent = '\u266a ' + text; }
+  function name() { return 'music' + track + '.' + types[t]; }
 
   function start() {
     var p = player.play();
-    if (p && p['catch']) p['catch'](function () {});
+    if (p && p['catch']) p['catch'](function (e) {
+      if (e.name === 'NotAllowedError') say('Click anywhere to start the music');
+    });
   }
-  function load() { player.src = 'music' + track + '.' + types[t]; start(); }
+  function load() { say('Loading ' + name()); player.src = name(); start(); }
 
+  player.onplaying = function () {
+    say(player.volume ? 'Playing ' + name() : 'Muted: game music volume is 0');
+  };
   player.onerror = function () {
+    var failed = name();
     if (++t < types.length) return load();          // try the other file type
-    if (track > 1) { track = 1; t = 0; load(); }    // no more songs: back to the first
+    t = 0;
+    if (track > 1) { track = 1; return load(); }    // no more songs: back to the first
+    say('Cannot load music1.mp3 or music1.ogg (last tried ' + failed + ')');
   };
   player.onended = function () { track++; t = 0; load(); };
 
@@ -636,10 +913,13 @@
     details.apply(this, arguments);
     var v = arguments[6];
     if (typeof v === 'number') player.volume = VOLUME * Math.max(0, Math.min(1, v));
+    if (!player.volume) say('Muted: game music volume is 0');
   };
 
-  // Normal browsers only allow sound after a click
-  document.addEventListener('click', function () { if (player.paused) start(); });
+  // Normal browsers only allow sound after a click or key press
+  function wake() { if (player.paused && !player.error) start(); }
+  document.addEventListener('click', wake);
+  document.addEventListener('keydown', wake);
   load();
 })();
 </script>
