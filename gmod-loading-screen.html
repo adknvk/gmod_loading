@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loading screen</title>
+<style>
+  /* No flexbox, grid or CSS variables, so older in-game browsers can draw it */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body {
+    font-family: Verdana, Arial, sans-serif;
+    color: #eef2f6;
+    background: #11161d;
+    background-image: -webkit-linear-gradient(315deg, #1b2838, #11161d 55%, #2a1c12);
+    background-image: linear-gradient(135deg, #1b2838, #11161d 55%, #2a1c12);
+  }
+
+  /* Screenshot slideshow */
+  .slide, #shade { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .slide {
+    background-position: center; background-size: cover; opacity: 0;
+    -webkit-transition: opacity 1.5s, -webkit-transform 9s linear;
+    transition: opacity 1.5s, transform 9s linear;
+  }
+  .slide.on { opacity: 1; -webkit-transform: scale(1.07); transform: scale(1.07); }
+  #shade {
+    background: -webkit-linear-gradient(top, rgba(8,11,16,.7), rgba(8,11,16,.35) 50%, rgba(8,11,16,.85));
+    background: linear-gradient(to bottom, rgba(8,11,16,.7), rgba(8,11,16,.35) 50%, rgba(8,11,16,.85));
+  }
+
+  .header { position: absolute; top: 7%; left: 6%; right: 6%; }
+  h1 { font-size: 44px; letter-spacing: 2px; text-transform: uppercase; text-shadow: 0 3px 14px rgba(0,0,0,.7); }
+  .accent { width: 90px; height: 6px; border-radius: 3px; background: #ff9a2e; margin: 14px 0; box-shadow: 0 0 14px rgba(255,154,46,.7); }
+  .badge {
+    display: inline-block; font-size: 13px; color: #aab7c4; margin: 0 8px 6px 0; padding: 8px 16px;
+    border-radius: 20px; background: rgba(14,19,26,.75); border: 1px solid rgba(255,255,255,.12);
+  }
+  .badge b { color: #fff; margin-left: 4px; }
+
+  .panel {
+    position: absolute; top: 33%; width: 42%; height: 200px; padding: 22px 26px;
+    border-radius: 18px; background: rgba(14,19,26,.76);
+    border: 1px solid rgba(255,255,255,.12); box-shadow: 0 12px 32px rgba(0,0,0,.4);
+  }
+  .rules { left: 6%; }
+  .info  { right: 6%; }
+  h2 { font-size: 14px; letter-spacing: 3px; color: #ff9a2e; margin-bottom: 14px; }
+  ol { padding-left: 20px; }
+  li, .panel p { font-size: 15px; line-height: 1.9; }
+
+  .footer {
+    position: absolute; bottom: 6%; left: 6%; right: 6%; padding: 20px 26px;
+    border-radius: 18px; background: rgba(14,19,26,.8); border: 1px solid rgba(255,255,255,.12);
+  }
+  #tip { font-size: 13px; color: #aab7c4; margin-bottom: 16px; }
+  #status { font-size: 18px; float: left; }
+  #percent { font-size: 18px; font-weight: bold; float: right; color: #ff9a2e; }
+  .bar { clear: both; height: 16px; border-radius: 8px; background: rgba(255,255,255,.12); position: relative; top: 10px; margin-bottom: 10px; overflow: hidden; }
+  #fill {
+    width: 0; height: 100%; border-radius: 8px; background-color: #ff8a1f;
+    background-image: -webkit-linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%);
+    background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%);
+    background-size: 24px 24px;
+    -webkit-transition: width .3s; transition: width .3s;
+    -webkit-animation: stripes 1s linear infinite; animation: stripes 1s linear infinite;
+  }
+  @-webkit-keyframes stripes { from { background-position: 0 0; } to { background-position: 24px 0; } }
+  @keyframes stripes { from { background-position: 0 0; } to { background-position: 24px 0; } }
+  #file { font-size: 12px; color: #8694a2; margin-top: 16px; height: 16px; overflow: hidden; white-space: nowrap; }
+  #snow { position: absolute; top: 0; left: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+
+  <div class="slide" id="slideA"></div>
+  <div class="slide" id="slideB"></div>
+  <div id="shade"></div>
+
+  <div class="header">
+    <h1 id="server">Your Server Name</h1>
+    <div class="accent"></div>
+    <div><span class="badge">Gamemode <b id="gamemode">-</b></span><span class="badge">Map <b id="map">-</b></span><span class="badge">Slots <b id="slots">-</b></span><span class="badge" id="wallet" style="display:none">Bank <b id="money"></b></span></div>
+  </div>
+
+  <div class="panel rules">
+    <h2>RULES</h2>
+    <ol>
+      <li>Be respectful to other players</li>
+      <li>No cheats or exploits</li>
+      <li>No prop killing or prop spam</li>
+      <li>Listen to staff</li>
+    </ol>
+  </div>
+
+  <div class="panel info">
+    <h2>COMMUNITY</h2>
+    <p>Discord: discord.gg/your-invite</p>
+    <p>Website: your-website.example</p>
+    <p>News: Put your latest update here.</p>
+  </div>
+
+  <div class="footer">
+    <div id="tip">Tip: Hold Q to open the spawn menu.</div>
+    <div id="status">Connecting...</div>
+    <div id="percent">0%</div>
+    <div class="bar"><div id="fill"></div></div>
+    <div id="file"></div>
+  </div>
+
+<script>
+  /* --- Background: put screenshot1 ... screenshot6 (.jpg or .png) next to this file --- */
+  var found = [], current = -1, front = false;
+
+  function nextSlide() {
+    var list = found.filter(Boolean);
+    if (!list.length || (list.length === 1 && current > -1)) return;
+    current = (current + 1) % list.length;
+    front = !front;
+    var show = document.getElementById(front ? 'slideA' : 'slideB');
+    var hide = document.getElementById(front ? 'slideB' : 'slideA');
+    show.style.backgroundImage = 'url("' + list[current] + '")';
+    show.className = 'slide on';
+    hide.className = 'slide';
+  }
+
+  function findShot(i, types) {
+    if (!types.length) return;
+    var img = new Image(), src = 'screenshot' + i + '.' + types[0];
+    img.onload = function () {
+      found[i] = src;
+      if (current < 0) nextSlide();
+    };
+    img.onerror = function () { findShot(i, types.slice(1)); };
+    img.src = src;
+  }
+  for (var i = 1; i <= 6; i++) findShot(i, ['jpg', 'png']);
+  setInterval(nextSlide, 7000);
+
+  var total = 0;
+
+  function set(id, text) { document.getElementById(id).textContent = text; }
+
+  function progress(p) {
+    p = Math.max(0, Math.min(100, Math.round(p)));
+    document.getElementById('fill').style.width = p + '%';
+    set('percent', p + '%');
+  }
+
+  /* --- Functions that Garry's Mod calls --- */
+  function GameDetails(servername, serverurl, mapname, maxplayers, steamid, gamemode) {
+    set('server', servername);
+    set('map', mapname);
+    set('slots', maxplayers);
+    set('gamemode', gamemode);
+    showMoney(steamid);
+  }
+  /* Balance from balance.php (same web folder). Stays hidden if there is none. */
+  function showMoney(steamid) {
+    if (!/^\d{17}$/.test(steamid)) return;
+    var x = new XMLHttpRequest();
+    x.onreadystatechange = function () {
+      var text = x.responseText.replace(/\s/g, '');
+      if (x.readyState !== 4 || x.status !== 200 || !/^-?\d+(\.\d+)?$/.test(text)) return;
+      set('money', '$' + text.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+      document.getElementById('wallet').style.display = 'inline-block';
+    };
+    x.open('GET', 'balance.php?id=' + steamid, true);
+    x.send();
+  }
+  function SetFilesTotal(n) { total = n; }
+  function SetFilesNeeded(needed) {
+    if (total > 0) progress((total - needed) / total * 100);
+  }
+  function DownloadingFile(name) { set('file', name); }
+  function SetStatusChanged(status) { set('status', status); }
+
+  /* --- Rotating tips --- */
+  var tips = [
+    'Tip: Hold Q to open the spawn menu.',
+    'Tip: Press Z to undo your last action.',
+    'Tip: Hold C to open the context menu.'
+  ];
+  var t = 0;
+  setInterval(function () {
+    t = (t + 1) % tips.length;
+    set('tip', tips[t]);
+  }, 6000);
+
+  /* --- Preview only: runs when opened from your disk or with ?demo --- */
+  if (location.protocol === 'file:' || location.search.indexOf('demo') > -1) {
+    var testId = (location.search.match(/steamid=(\d{17})/) || [])[1] || '';
+    GameDetails('Your Server Name', '', 'gm_construct', 32, testId, 'sandbox');
+    SetFilesTotal(100);
+    SetStatusChanged('Downloading content...');
+    var left = 100;
+    var demo = setInterval(function () {
+      left -= 1;
+      SetFilesNeeded(left);
+      DownloadingFile('materials/example/texture_' + (100 - left) + '.vtf');
+      if (left <= 0) {
+        clearInterval(demo);
+        SetStatusChanged('Sending client info...');
+      }
+    }, 120);
+  }
+</script>
+<canvas id="snow"></canvas>
+<script>
+(function () {
+  /* --- Snow settings --- */
+  var FLAKES = 220;      // fewer = lighter on slow PCs
+  var MAX_PILE = 14;     // deepest snow on a panel, in pixels
+  var GUST_EVERY = 9;    // seconds between wind gusts (0 = off)
+  var REACH = 60;        // size of the mouse "brush"
+  var STEP = 4;          // width of one snow column
+
+  var canvas = document.getElementById('snow'), c = canvas.getContext('2d');
+  var W, H, flakes = [], loose = [], ledges = [], mouse = null, gust = null, tick = 0;
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function newFlake(anywhere) {
+    return { x: rand(0, W), y: anywhere ? rand(0, H) : -5, r: rand(1.2, 3.2), vy: rand(0.7, 1.9), phase: rand(0, 6.3) };
+  }
+
+  /* Find the top edge of every box that snow can settle on */
+  function measure() {
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      ledges = [];
+    }
+    var els = document.querySelectorAll('.panel, .footer, .badge'), next = [];
+    function add(x, y, w, radius, max) {
+      var old = ledges[next.length];
+      var cols = Math.floor(w / STEP) + 1;
+      var same = old && old.x === x && old.y === y && old.w === w;
+      next.push({ x: x, y: y, w: w, radius: radius, max: max, pile: same ? old.pile : new Array(cols + 1).join('0').split('').map(Number) });
+    }
+    for (var i = 0; i < els.length; i++) {
+      var b = els[i].getBoundingClientRect(), small = els[i].className === 'badge';
+      if (!b.width) continue; // hidden
+      add(b.left, b.top, b.width, small ? b.height / 2 : 18, small ? 6 : MAX_PILE);
+    }
+    add(0, H, W, 0, MAX_PILE * 1.6);
+    ledges = next;
+  }
+
+  /* Height of a box's edge at column i, following the rounded corners */
+  function edge(l, i) {
+    var x = i * STEP, d = Math.min(x, l.w - x), r = l.radius;
+    if (d >= r) return l.y;
+    return l.y + r - Math.sqrt(Math.max(0, r * r - (r - d) * (r - d)));
+  }
+
+  function settle(f, oldY) {
+    for (var k = 0; k < ledges.length; k++) {
+      var l = ledges[k];
+      if (f.x < l.x || f.x > l.x + l.w) continue;
+      var i = Math.min(l.pile.length - 1, Math.round((f.x - l.x) / STEP));
+      var top = edge(l, i) - l.pile[i];
+      if (oldY <= top && f.y >= top && l.pile[i] < l.max) {
+        for (var n = -2; n <= 2; n++) {
+          var j = i + n;
+          if (j >= 0 && j < l.pile.length) l.pile[j] = Math.min(l.max, l.pile[j] + f.r * (1.5 - Math.abs(n) * 0.5));
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* Push snow away from a point moving at speed (dx, dy) */
+  function push(p) {
+    function shove(f) {
+      var ox = f.x - p.x, oy = f.y - p.y, d = Math.sqrt(ox * ox + oy * oy) || 1;
+      if (d > REACH) return;
+      var force = (1 - d / REACH) * 2.5;
+      f.kx = (f.kx || 0) + ox / d * force + p.dx * 0.08;
+      f.ky = (f.ky || 0) + oy / d * force + p.dy * 0.08 - 0.5;
+    }
+    flakes.forEach(shove);
+    ledges.forEach(function (l) {
+      for (var i = 0; i < l.pile.length; i++) {
+        if (l.pile[i] < 1) continue;
+        var x = l.x + i * STEP, y = edge(l, i) - l.pile[i];
+        if (Math.abs(x - p.x) > REACH / 2 || Math.abs(y - p.y) > REACH / 2) continue;
+        l.pile[i] *= 0.1;
+        if (loose.length < 250) {
+          loose.push({ x: x, y: y - 2, r: rand(1.2, 2.8), vy: rand(1, 2), phase: 0, swept: true,
+                       kx: p.dx * 0.15 + rand(-1.5, 1.5), ky: rand(-3.5, -1) });
+        }
+      }
+    });
+  }
+
+  function move(f) {
+    var oldY = f.y;
+    f.kx = (f.kx || 0) * 0.94;
+    f.ky = (f.ky || 0) * 0.92;
+    f.phase += 0.03;
+    f.x += Math.sin(f.phase) * 0.4 + f.kx;
+    f.y += f.vy + f.ky;
+    if (f.x < -5) f.x = W + 5;
+    if (f.x > W + 5) f.x = -5;
+    c.moveTo(f.x + f.r, f.y);
+    c.arc(f.x, f.y, f.r, 0, 6.3);
+    return (!f.swept && settle(f, oldY)) || f.y > H + 5;
+  }
+
+  function frame() {
+    tick++;
+    if (tick % 30 === 0) measure();
+
+    if (GUST_EVERY && tick % (GUST_EVERY * 30) === 0) {
+      var l = ledges[Math.floor(Math.random() * ledges.length)];
+      gust = { x: l.x - REACH, y: l.y - 6, dx: 16, dy: 0, end: l.x + l.w + REACH };
+    }
+    if (gust) {
+      gust.x += gust.dx;
+      push(gust);
+      if (gust.x > gust.end) gust = null;
+    }
+    if (mouse && (mouse.dx || mouse.dy)) {
+      push(mouse);
+      mouse.dx = mouse.dy = 0;
+    }
+
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(255,255,255,.8)';
+    c.beginPath();
+    for (var i = 0; i < flakes.length; i++) if (move(flakes[i])) flakes[i] = newFlake(false);
+    for (var j = loose.length - 1; j >= 0; j--) if (move(loose[j])) loose.splice(j, 1);
+    c.fill();
+
+    c.fillStyle = '#f2f7fc';
+    ledges.forEach(function (l) {
+      var n = l.pile.length, i;
+      c.beginPath();
+      c.moveTo(l.x, edge(l, 0));
+      for (i = 0; i < n; i++) c.lineTo(l.x + i * STEP, edge(l, i) - l.pile[i]);
+      for (i = n - 1; i >= 0; i--) c.lineTo(l.x + i * STEP, edge(l, i));
+      c.fill();
+    });
+  }
+
+  /* Works in a normal browser. Garry's Mod does not pass the mouse to loading screens. */
+  document.addEventListener('mousemove', function (e) {
+    var last = mouse || { x: e.clientX, y: e.clientY };
+    mouse = { x: e.clientX, y: e.clientY, dx: e.clientX - last.x, dy: e.clientY - last.y };
+  });
+  window.addEventListener('resize', measure);
+
+  measure();
+  for (var i = 0; i < FLAKES; i++) flakes.push(newFlake(true));
+  setInterval(frame, 33);
+})();
+</script>
+</body>
+</html>
