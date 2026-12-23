@@ -611,5 +611,37 @@
   }
 })();
 </script>
+<script>
+/* Music: put music1.ogg or music1.mp3 (then music2, music3 ...) next to this file */
+(function () {
+  var VOLUME = 0.4;   // 0 = silent, 1 = full
+  var player = new Audio(), track = 1, types = ['ogg', 'mp3'], t = 0;
+  player.volume = VOLUME;
+
+  function start() {
+    var p = player.play();
+    if (p && p['catch']) p['catch'](function () {});
+  }
+  function load() { player.src = 'music' + track + '.' + types[t]; start(); }
+
+  player.onerror = function () {
+    if (++t < types.length) return load();          // try the other file type
+    if (track > 1) { track = 1; t = 0; load(); }    // no more songs: back to the first
+  };
+  player.onended = function () { track++; t = 0; load(); };
+
+  // Follow the player's own music volume setting in Garry's Mod
+  var details = window.GameDetails;
+  window.GameDetails = function () {
+    details.apply(this, arguments);
+    var v = arguments[6];
+    if (typeof v === 'number') player.volume = VOLUME * Math.max(0, Math.min(1, v));
+  };
+
+  // Normal browsers only allow sound after a click
+  document.addEventListener('click', function () { if (player.paused) start(); });
+  load();
+})();
+</script>
 </body>
 </html>
